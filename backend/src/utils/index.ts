@@ -10,6 +10,7 @@ import {
   parseIntInRange,
   optionalQueryString,
   parseInclusiveDate,
+  parseDecimal,
 } from "./validate.util";
 import { serializeAmount } from "./serializers.util";
 import { budgetUsage, spentChange } from "./budgetStatus.util";
@@ -45,6 +46,7 @@ export {
   parseIntInRange,
   optionalQueryString,
   parseInclusiveDate,
+  parseDecimal,
   serializeAmount,
   budgetUsage,
   spentChange,

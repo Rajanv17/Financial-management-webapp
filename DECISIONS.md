@@ -123,3 +123,7 @@ Quantity is `Decimal(18,6)` and price `Decimal(14,4)` (crypto units, fund NAVs).
 ### Gold and fixed deposits use the `other` type in V1
 
 The asset type enum is stock, etf, mutual_fund, crypto, other. Edit, FD interest and gold-specific handling are postponed.
+
+### Archive instead of delete for investments
+
+Investments with history are archived (`DELETE /:id`) and can be restored. Archived ones leave holdings and refuse new transactions. Individual transactions can still be deleted, but only if no later sell depends on them.
