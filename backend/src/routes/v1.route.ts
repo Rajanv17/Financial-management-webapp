@@ -6,7 +6,7 @@ import budgetRoutes from "./budget.route";
 import dashboardRoutes from "./dashboard.route";
 import accountRoutes from "./account.route";
 import recurringRoutes from "./recurring.route";
-import notificationRoutes from "./notification.routes";
+import notificationRoutes from "./notification.route";
 
 const router = Router();
 

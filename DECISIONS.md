@@ -86,3 +86,40 @@ Quarterly, custom cron, reminders and "remind only" mode are postponed (reminder
 ### Recurring page shows counts and next due, not a monthly total
 
 A monthly total needs weekly/yearly amounts converted to a monthly figure. Money math stays on the server, so a total would come from a summary endpoint, not the UI.
+
+## Investments
+
+### Holdings are derived from buy/sell records
+
+Quantity, average cost, current value and P/L are computed from `investment_transactions`; nothing is stored. Same reasoning as account balances.
+
+### Weighted average cost, not FIFO
+
+One running average is simple to explain and enough for a personal tracker. Realized P/L on a sell is `(se
+ll price - average cost) x quantity`.
+Trade-off: no tax-lot reporting. Upgrade path: FIFO lots if Reports/Export needs capital-gains figures.
+
+### Quantity can never go negative, including backdated trades
+
+Every create and delete replays the full history and rejects the change if any point goes below zero. Deleting an old buy that a later sell depends on is refused.
+
+### Writes to one asset are serialized with a row lo ck
+
+`SELECT ... FOR UPDATE` on the asset row inside the transaction, so two concurrent sells cannot both pass the check. Database CHECKs (quantity > 0, price >= 0) are the backstop. Covered by a concurrency test.
+
+### Same-day trades follow the order they were entered
+
+Dates have no time of day in the UI, so ties are broken by `createdAt`. Entering a sell before the same day's buy is rejected.
+
+### Prices are entered by hand; investments are a separate ledger
+
+No live prices. Buys and sells do not touch accounts or the `transactions` table, so income and expense totals stay clean.
+Trade-off: investing money does not reduce an account balance. Revisit when Reports/Export needs it.
+
+### Investment decimals differ from the money rule
+
+Quantity is `Decimal(18,6)` and price `Decimal(14,4)` (crypto units, fund NAVs). The API still returns numbers; value, cost and P/L are rounded to 2 decimals on the server.
+
+### Gold and fixed deposits use the `other` type in V1
+
+The asset type enum is stock, etf, mutual_fund, crypto, other. Edit, FD interest and gold-specific handling are postponed.

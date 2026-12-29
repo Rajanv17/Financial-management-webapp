@@ -5,6 +5,14 @@ import {
   checkBudgetThresholds,
   checkBudgetThresholdsSafe,
 } from "./budget-alert.service";
+import { calculateHolding, OversellError, HoldingTxn } from "./investment-calc";
+import {
+  createInvestmentAsset,
+  createInvestmentTransaction,
+  deleteInvestmentTransaction,
+  getInvestmentHoldings,
+  setInvestmentAssetPrice,
+} from "./investment.service";
 
 export {
   processDueRecurringPayments,
@@ -12,4 +20,12 @@ export {
   istYearMonth,
   checkBudgetThresholds,
   checkBudgetThresholdsSafe,
+  calculateHolding,
+  OversellError,
+  HoldingTxn,
+  createInvestmentAsset,
+  createInvestmentTransaction,
+  deleteInvestmentTransaction,
+  getInvestmentHoldings,
+  setInvestmentAssetPrice,
 };

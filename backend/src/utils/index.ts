@@ -31,6 +31,7 @@ import {
   formatDisplayDate,
   dateOnlyKey,
 } from "./notificationMessages";
+import { nextOccurrenceAfter, todayIST } from "./recurrence.util";
 
 export {
   ApiError,
@@ -60,4 +61,6 @@ export {
   formatInr,
   formatDisplayDate,
   dateOnlyKey,
+  nextOccurrenceAfter,
+  todayIST,
 };

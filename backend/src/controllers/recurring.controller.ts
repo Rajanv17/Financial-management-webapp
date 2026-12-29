@@ -12,7 +12,7 @@ import {
 import { AuthenticatedRequest } from "../middlewares/index";
 import { RecurringFrequency, TransactionType } from "../generated/prisma/enums";
 import { Prisma } from "../generated/prisma/client";
-import { nextOccurrenceAfter, todayIST } from "../utils/recurrence.util";
+import { nextOccurrenceAfter, todayIST } from "../utils";
 
 const FREQUENCIES = Object.values(RecurringFrequency);
 const TRANSACTION_TYPES = Object.values(TransactionType);
