@@ -1,226 +1,206 @@
-import { useState } from "react";
-import { Pencil, Plus, Trash2 } from "lucide-react";
-import { toast } from "sonner";
+import { Banknote, PiggyBank, TrendingUp, Wallet } from "lucide-react";
 import {
-  ConfirmDialog,
   EmptyState,
   Money,
   PageHeader,
+  StatCard,
   StatusBadge,
 } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { InvestmentFormDialog } from "@/features/investments/investment-form-dialog";
+import { useInvestmentHoldings } from "@/features/investments/hooks";
 import {
-  INVESTMENT_TYPE_LABELS,
-  type Investment,
-  type InvestmentFormValues,
+  INVESTMENT_ASSET_TYPE_LABELS,
+  type InvestmentHolding,
 } from "@/features/investments/types";
 
-// TODO(api): replace with GET /investments when that backend exists.
-const SAMPLE_INVESTMENTS: Investment[] = [
-  {
-    id: "preview-reliance",
-    name: "Reliance Industries",
-    type: "stocks",
-    initialAmount: 5000,
-    currentValue: 5000,
-    quantity: 40,
-    purchaseDate: "2023-06-15",
-    notes: "",
-  },
-  {
-    id: "preview-hdfc",
-    name: "HDFC Mutual Fund",
-    type: "mutual_funds",
-    initialAmount: 10000,
-    currentValue: 10000,
-    quantity: null,
-    purchaseDate: "2023-01-10",
-    notes: "",
-  },
-  {
-    id: "preview-gold",
-    name: "Sovereign gold",
-    type: "gold",
-    initialAmount: 8000,
-    currentValue: 8000,
-    quantity: 2,
-    purchaseDate: "2024-03-01",
-    notes: "",
-  },
-];
+const GRID = "grid gap-4 md:grid-cols-2 xl:grid-cols-3";
 
-const formatPurchaseDate = (isoDate: string) =>
-  new Intl.DateTimeFormat("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  }).format(new Date(`${isoDate}T00:00:00`));
+const errorMessage = (error: unknown) =>
+  error instanceof Error ? error.message : "Something went wrong";
 
-const toInvestment = (
-  values: InvestmentFormValues,
-  id: string,
-): Investment => ({
-  id,
-  name: values.name.trim(),
-  type: values.type,
-  initialAmount: Number(values.initialAmount),
-  currentValue: Number(values.currentValue),
-  quantity: values.quantity.trim() === "" ? null : Number(values.quantity),
-  purchaseDate: values.purchaseDate,
-  notes: values.notes.trim(),
-});
+const formatQuantity = (value: number) =>
+  value.toLocaleString("en-IN", { maximumFractionDigits: 6 });
+
+function Pnl({ amount }: { amount: number }) {
+  if (amount === 0) return <Money amount={0} />;
+  return amount > 0 ? (
+    <Money amount={amount} type="income" />
+  ) : (
+    <Money amount={Math.abs(amount)} type="expense" />
+  );
+}
+
+function PageSkeleton() {
+  return (
+    <div
+      className="space-y-6"
+      aria-busy="true"
+      aria-label="Loading investments"
+    >
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="h-32 animate-pulse rounded-xl bg-muted" />
+        ))}
+      </div>
+      <div className={GRID}>
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="h-48 animate-pulse rounded-xl bg-muted" />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function HoldingCard({ holding }: { holding: InvestmentHolding }) {
+  const { asset } = holding;
+  const closed = holding.quantity === 0;
+
+  return (
+    <Card>
+      <CardHeader className="space-y-2">
+        <CardTitle className="text-lg">{asset.name}</CardTitle>
+        <div className="flex flex-wrap items-center gap-2">
+          <StatusBadge label={INVESTMENT_ASSET_TYPE_LABELS[asset.assetType]} />
+          {asset.symbol ? (
+            <span className="text-xs text-muted-foreground">
+              {asset.symbol}
+            </span>
+          ) : null}
+          {closed ? <StatusBadge label="Closed position" /> : null}
+          {holding.currentPrice === null && !closed ? (
+            <StatusBadge label="No price set" tone="warning" />
+          ) : null}
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-3 text-sm">
+        <div>
+          <p className="text-muted-foreground">Current value</p>
+          <p className="text-2xl font-semibold">
+            {holding.currentValue === null ? (
+              "–"
+            ) : (
+              <Money amount={holding.currentValue} />
+            )}
+          </p>
+        </div>
+        <div className="flex justify-between gap-3">
+          <span className="text-muted-foreground">Quantity</span>
+          <span className="tabular-nums">
+            {formatQuantity(holding.quantity)}
+          </span>
+        </div>
+        <div className="flex justify-between gap-3">
+          <span className="text-muted-foreground">Average cost</span>
+          {holding.avgCost === null ? "–" : <Money amount={holding.avgCost} />}
+        </div>
+        <div className="flex justify-between gap-3">
+          <span className="text-muted-foreground">Invested</span>
+          <Money amount={holding.costBasis} />
+        </div>
+        <div className="flex justify-between gap-3">
+          <span className="text-muted-foreground">Unrealized gain/loss</span>
+          {holding.unrealizedPnl === null ? (
+            "–"
+          ) : (
+            <span>
+              <Pnl amount={holding.unrealizedPnl} />
+              {holding.unrealizedPnlPct !== null
+                ? ` (${holding.unrealizedPnlPct.toFixed(2)}%)`
+                : ""}
+            </span>
+          )}
+        </div>
+        <div className="flex justify-between gap-3">
+          <span className="text-muted-foreground">Realized gain/loss</span>
+          <Pnl amount={holding.realizedPnl} />
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
 
 export default function InvestmentsPage() {
-  const [holdings, setHoldings] = useState<Investment[]>(SAMPLE_INVESTMENTS);
-  const [formOpen, setFormOpen] = useState(false);
-  const [formNonce, setFormNonce] = useState(0);
-  const [editing, setEditing] = useState<Investment | null>(null);
-  const [removing, setRemoving] = useState<Investment | null>(null);
+  const query = useInvestmentHoldings();
 
-  const openAdd = () => {
-    setEditing(null);
-    setFormNonce((value) => value + 1);
-    setFormOpen(true);
-  };
+  const renderBody = () => {
+    if (query.isPending) return <PageSkeleton />;
 
-  const handleSubmit = (values: InvestmentFormValues) => {
-    if (editing) {
-      setHoldings((current) =>
-        current.map((item) =>
-          item.id === editing.id ? toInvestment(values, editing.id) : item,
-        ),
+    if (query.isError) {
+      return (
+        <EmptyState
+          title="Could not load investments"
+          description={errorMessage(query.error)}
+          action={
+            <Button type="button" onClick={() => query.refetch()}>
+              Try again
+            </Button>
+          }
+        />
       );
-      toast.success("Preview updated. This is not saved.");
-    } else {
-      setHoldings((current) => [
-        ...current,
-        toInvestment(values, crypto.randomUUID()),
-      ]);
-      toast.success("Added to this preview only. Nothing was saved.");
     }
-    setFormOpen(false);
-    setEditing(null);
+
+    const { holdings, summary } = query.data;
+
+    if (holdings.length === 0) {
+      return (
+        <EmptyState
+          title="No investments yet"
+          description="Adding investments and recording buys and sells is coming in the next step."
+        />
+      );
+    }
+
+    return (
+      <div className="space-y-6">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <StatCard
+            label="Invested"
+            icon={Wallet}
+            value={<Money amount={summary.costBasis} />}
+          />
+          <StatCard
+            label="Current value"
+            icon={Banknote}
+            value={<Money amount={summary.currentValue} />}
+            description={
+              summary.allHoldingsPriced
+                ? undefined
+                : "Leaves out holdings with no price"
+            }
+          />
+          <StatCard
+            label="Unrealized gain/loss"
+            icon={TrendingUp}
+            value={<Pnl amount={summary.unrealizedPnl} />}
+          />
+          <StatCard
+            label="Realized gain/loss"
+            icon={PiggyBank}
+            value={<Pnl amount={summary.realizedPnl} />}
+          />
+        </div>
+        <div className={GRID}>
+          {holdings.map((holding) => (
+            <HoldingCard key={holding.asset.id} holding={holding} />
+          ))}
+        </div>
+      </div>
+    );
   };
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Investments"
-        description="Manual tracking preview. Values are entered by you, not live market prices, and are not saved."
-        badge={<StatusBadge label="Preview – not saved" tone="warning" />}
-        action={
-          <Button type="button" onClick={openAdd}>
-            <Plus />
-            Add investment
-          </Button>
+        description="Manual tracking. Prices are entered by you, not live market prices."
+        badge={
+          query.data && !query.data.summary.allHoldingsPriced ? (
+            <StatusBadge label="Some holdings have no price" tone="warning" />
+          ) : undefined
         }
       />
-
-      {holdings.length === 0 ? (
-        <EmptyState
-          title="No holdings in this preview"
-          description="Add an investment to see the layout. It stays in this browser tab only."
-          action={
-            <Button type="button" onClick={openAdd}>
-              <Plus />
-              Add investment
-            </Button>
-          }
-        />
-      ) : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {holdings.map((investment) => (
-            <Card key={investment.id}>
-              <CardHeader className="flex-row items-start justify-between gap-3">
-                <div className="space-y-2">
-                  <CardTitle className="text-lg">{investment.name}</CardTitle>
-                  <StatusBadge label={INVESTMENT_TYPE_LABELS[investment.type]} />
-                </div>
-                <div className="flex gap-1">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label={`Edit ${investment.name}`}
-                    onClick={() => {
-                      setEditing(investment);
-                      setFormOpen(true);
-                    }}
-                  >
-                    <Pencil />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label={`Remove ${investment.name}`}
-                    onClick={() => setRemoving(investment)}
-                  >
-                    <Trash2 />
-                  </Button>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-3 text-sm">
-                <div>
-                  <p className="text-muted-foreground">Current value (manual)</p>
-                  <p className="text-2xl font-semibold">
-                    <Money amount={investment.currentValue} />
-                  </p>
-                </div>
-                <div className="flex justify-between gap-3">
-                  <span className="text-muted-foreground">Amount invested</span>
-                  <Money amount={investment.initialAmount} />
-                </div>
-                {investment.quantity != null ? (
-                  <div className="flex justify-between gap-3">
-                    <span className="text-muted-foreground">Quantity</span>
-                    <span className="tabular-nums text-foreground">
-                      {investment.quantity}
-                    </span>
-                  </div>
-                ) : null}
-                <div className="flex justify-between gap-3">
-                  <span className="text-muted-foreground">Purchased</span>
-                  <span className="text-foreground">
-                    {formatPurchaseDate(investment.purchaseDate)}
-                  </span>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      )}
-
-      <InvestmentFormDialog
-        key={editing?.id ?? `new-investment-${formNonce}`}
-        open={formOpen}
-        investment={editing}
-        onOpenChange={(open) => {
-          setFormOpen(open);
-          if (!open) setEditing(null);
-        }}
-        onSubmit={handleSubmit}
-      />
-
-      <ConfirmDialog
-        open={removing !== null}
-        onOpenChange={(open) => {
-          if (!open) setRemoving(null);
-        }}
-        title="Remove this preview holding?"
-        description="It will disappear from this page only. Nothing is stored on the server."
-        confirmLabel="Remove"
-        onConfirm={() => {
-          if (removing) {
-            setHoldings((current) =>
-              current.filter((item) => item.id !== removing.id),
-            );
-          }
-          setRemoving(null);
-        }}
-      />
+      {renderBody()}
     </div>
   );
 }
