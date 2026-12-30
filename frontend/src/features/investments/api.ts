@@ -1,6 +1,7 @@
 import { api } from "@/lib/api";
 import type {
   InvestmentAsset,
+  InvestmentFormValues,
   InvestmentHoldings,
   InvestmentPricePayload,
   InvestmentTrade,
@@ -9,6 +10,15 @@ import type {
 } from "./types";
 
 const BASE = "/investments";
+
+export const toWritePayload = (
+  v: InvestmentFormValues,
+): InvestmentWritePayload => ({
+  name: v.name,
+  symbol: v.symbol || undefined,
+  assetType: v.assetType,
+  currentPrice: v.currentPrice || undefined,
+});
 
 export const fetchInvestmentHoldings = () =>
   api<InvestmentHoldings>(`${BASE}/holdings`);

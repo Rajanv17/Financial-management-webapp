@@ -1,5 +1,8 @@
-import { Banknote, PiggyBank, TrendingUp, Wallet } from "lucide-react";
+import { useState } from "react";
+import { Banknote, PiggyBank, Plus, TrendingUp, Wallet } from "lucide-react";
+import { toast } from "sonner";
 import {
+  ConfirmDialog,
   EmptyState,
   Money,
   PageHeader,
@@ -7,29 +10,24 @@ import {
   StatusBadge,
 } from "@/components/shared";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { useInvestmentHoldings } from "@/features/investments/hooks";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ArchivedInvestments } from "@/features/investments/archived-list";
+import { HoldingCard } from "@/features/investments/holding-card";
 import {
-  INVESTMENT_ASSET_TYPE_LABELS,
-  type InvestmentHolding,
-} from "@/features/investments/types";
+  useArchiveInvestment,
+  useInvestmentHoldings,
+} from "@/features/investments/hooks";
+import { InvestmentFormDialog } from "@/features/investments/investment-form-dialog";
+import { InvestmentPriceDialog } from "@/features/investments/investment-price-dialog";
+import { Pnl } from "@/features/investments/pnl";
+import type { InvestmentAsset } from "@/features/investments/types";
+
+type Filter = "active" | "archived";
 
 const GRID = "grid gap-4 md:grid-cols-2 xl:grid-cols-3";
 
 const errorMessage = (error: unknown) =>
   error instanceof Error ? error.message : "Something went wrong";
-
-const formatQuantity = (value: number) =>
-  value.toLocaleString("en-IN", { maximumFractionDigits: 6 });
-
-function Pnl({ amount }: { amount: number }) {
-  if (amount === 0) return <Money amount={0} />;
-  return amount > 0 ? (
-    <Money amount={amount} type="income" />
-  ) : (
-    <Money amount={Math.abs(amount)} type="expense" />
-  );
-}
 
 function PageSkeleton() {
   return (
@@ -45,85 +43,29 @@ function PageSkeleton() {
       </div>
       <div className={GRID}>
         {[0, 1, 2].map((i) => (
-          <div key={i} className="h-48 animate-pulse rounded-xl bg-muted" />
+          <div key={i} className="h-64 animate-pulse rounded-xl bg-muted" />
         ))}
       </div>
     </div>
   );
 }
 
-function HoldingCard({ holding }: { holding: InvestmentHolding }) {
-  const { asset } = holding;
-  const closed = holding.quantity === 0;
-
-  return (
-    <Card>
-      <CardHeader className="space-y-2">
-        <CardTitle className="text-lg">{asset.name}</CardTitle>
-        <div className="flex flex-wrap items-center gap-2">
-          <StatusBadge label={INVESTMENT_ASSET_TYPE_LABELS[asset.assetType]} />
-          {asset.symbol ? (
-            <span className="text-xs text-muted-foreground">
-              {asset.symbol}
-            </span>
-          ) : null}
-          {closed ? <StatusBadge label="Closed position" /> : null}
-          {holding.currentPrice === null && !closed ? (
-            <StatusBadge label="No price set" tone="warning" />
-          ) : null}
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-3 text-sm">
-        <div>
-          <p className="text-muted-foreground">Current value</p>
-          <p className="text-2xl font-semibold">
-            {holding.currentValue === null ? (
-              "–"
-            ) : (
-              <Money amount={holding.currentValue} />
-            )}
-          </p>
-        </div>
-        <div className="flex justify-between gap-3">
-          <span className="text-muted-foreground">Quantity</span>
-          <span className="tabular-nums">
-            {formatQuantity(holding.quantity)}
-          </span>
-        </div>
-        <div className="flex justify-between gap-3">
-          <span className="text-muted-foreground">Average cost</span>
-          {holding.avgCost === null ? "–" : <Money amount={holding.avgCost} />}
-        </div>
-        <div className="flex justify-between gap-3">
-          <span className="text-muted-foreground">Invested</span>
-          <Money amount={holding.costBasis} />
-        </div>
-        <div className="flex justify-between gap-3">
-          <span className="text-muted-foreground">Unrealized gain/loss</span>
-          {holding.unrealizedPnl === null ? (
-            "–"
-          ) : (
-            <span>
-              <Pnl amount={holding.unrealizedPnl} />
-              {holding.unrealizedPnlPct !== null
-                ? ` (${holding.unrealizedPnlPct.toFixed(2)}%)`
-                : ""}
-            </span>
-          )}
-        </div>
-        <div className="flex justify-between gap-3">
-          <span className="text-muted-foreground">Realized gain/loss</span>
-          <Pnl amount={holding.realizedPnl} />
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
-
 export default function InvestmentsPage() {
-  const query = useInvestmentHoldings();
+  const [filter, setFilter] = useState<Filter>("active");
+  const [formOpen, setFormOpen] = useState(false);
+  const [formNonce, setFormNonce] = useState(0);
+  const [priceFor, setPriceFor] = useState<InvestmentAsset | null>(null);
+  const [archiving, setArchiving] = useState<InvestmentAsset | null>(null);
 
-  const renderBody = () => {
+  const query = useInvestmentHoldings();
+  const archive = useArchiveInvestment();
+
+  const openAdd = () => {
+    setFormNonce((n) => n + 1);
+    setFormOpen(true);
+  };
+
+  const renderActive = () => {
     if (query.isPending) return <PageSkeleton />;
 
     if (query.isError) {
@@ -146,7 +88,13 @@ export default function InvestmentsPage() {
       return (
         <EmptyState
           title="No investments yet"
-          description="Adding investments and recording buys and sells is coming in the next step."
+          description="Add a stock, fund or crypto holding to start tracking its value and gain/loss. Prices are entered by you."
+          action={
+            <Button type="button" onClick={openAdd}>
+              <Plus />
+              Add investment
+            </Button>
+          }
         />
       );
     }
@@ -180,11 +128,18 @@ export default function InvestmentsPage() {
             value={<Pnl amount={summary.realizedPnl} />}
           />
         </div>
-        <div className={GRID}>
+        <ul className={GRID}>
           {holdings.map((holding) => (
-            <HoldingCard key={holding.asset.id} holding={holding} />
+            <li key={holding.asset.id}>
+              <HoldingCard
+                holding={holding}
+                busy={archive.isPending}
+                onSetPrice={setPriceFor}
+                onArchive={setArchiving}
+              />
+            </li>
           ))}
-        </div>
+        </ul>
       </div>
     );
   };
@@ -199,8 +154,63 @@ export default function InvestmentsPage() {
             <StatusBadge label="Some holdings have no price" tone="warning" />
           ) : undefined
         }
+        action={
+          <Button type="button" onClick={openAdd}>
+            <Plus />
+            Add investment
+          </Button>
+        }
       />
-      {renderBody()}
+
+      <Tabs value={filter} onValueChange={(v) => setFilter(v as Filter)}>
+        <TabsList>
+          <TabsTrigger value="active">Active</TabsTrigger>
+          <TabsTrigger value="archived">Archived</TabsTrigger>
+        </TabsList>
+      </Tabs>
+
+      {filter === "active" ? renderActive() : <ArchivedInvestments />}
+
+      <InvestmentFormDialog
+        key={`new-investment-${formNonce}`}
+        open={formOpen}
+        onOpenChange={setFormOpen}
+      />
+
+      {priceFor ? (
+        <InvestmentPriceDialog
+          key={priceFor.id}
+          asset={priceFor}
+          onOpenChange={(open) => {
+            if (!open) setPriceFor(null);
+          }}
+        />
+      ) : null}
+
+      <ConfirmDialog
+        open={archiving !== null}
+        onOpenChange={(open) => {
+          if (!open) setArchiving(null);
+        }}
+        title="Archive this investment?"
+        description="It leaves your holdings and totals and cannot take new transactions. Its history is kept and you can restore it from the Archived tab."
+        confirmLabel="Archive"
+        pendingLabel="Archiving…"
+        pending={archive.isPending}
+        onConfirm={() => {
+          if (!archiving) return;
+          archive.mutate(archiving.id, {
+            onSuccess: () => {
+              toast.success(`${archiving.name} archived`);
+              setArchiving(null);
+            },
+            onError: (e) => {
+              toast.error(errorMessage(e));
+              setArchiving(null);
+            },
+          });
+        }}
+      />
     </div>
   );
 }

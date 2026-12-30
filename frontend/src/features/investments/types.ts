@@ -1,3 +1,9 @@
+import type { z } from "zod";
+import type { investmentFormSchema, priceFormSchema } from "./schemas";
+
+export type InvestmentFormValues = z.infer<typeof investmentFormSchema>;
+export type InvestmentPriceFormValues = z.infer<typeof priceFormSchema>;
+
 export type InvestmentAssetType =
   | "stock"
   | "etf"
