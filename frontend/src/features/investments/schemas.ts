@@ -1,37 +1,47 @@
 import { z } from "zod";
 
-export const investmentTypeSchema = z.enum([
-  "stocks",
-  "mutual_funds",
+export const assetTypeSchema = z.enum([
+  "stock",
   "etf",
-  "fixed_deposit",
-  "gold",
+  "mutual_fund",
+  "crypto",
   "other",
 ]);
 
-const amountField = z
-  .string()
-  .trim()
-  .min(1, "Amount is required")
-  .regex(/^\d+(\.\d{1,2})?$/, "Amount must have at most 2 decimal places")
-  .refine((value) => Number(value) > 0, "Amount must be greater than zero");
+export const tradeTypeSchema = z.enum(["buy", "sell"]);
+
+// Up to 10 integer digits and 4 decimals, matching the API (Decimal(14,4)).
+const PRICE_PATTERN = /^\d{1,10}(\.\d{1,4})?$/;
+const PRICE_MESSAGE = "Enter a valid price (max 4 decimals)";
+
+// Up to 12 integer digits and 6 decimals, matching the API (Decimal(18,6)).
+const QUANTITY_PATTERN = /^\d{1,12}(\.\d{1,6})?$/;
+const QUANTITY_MESSAGE = "Enter a valid quantity (max 6 decimals)";
+
+const dateOnly = /^\d{4}-\d{2}-\d{2}$/;
 
 export const investmentFormSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(100),
-  type: investmentTypeSchema,
-  initialAmount: amountField,
-  currentValue: amountField,
+  symbol: z.string().trim().max(20, "Symbol must be at most 20 characters"),
+  assetType: assetTypeSchema,
+  currentPrice: z
+    .string()
+    .trim()
+    .refine((v) => v === "" || PRICE_PATTERN.test(v), PRICE_MESSAGE),
+});
+
+export const priceFormSchema = z.object({
+  price: z.string().trim().regex(PRICE_PATTERN, PRICE_MESSAGE),
+});
+
+export const tradeFormSchema = z.object({
+  type: tradeTypeSchema,
   quantity: z
     .string()
     .trim()
-    .refine(
-      (value) => value === "" || /^\d+(\.\d{1,8})?$/.test(value),
-      "Quantity must be a positive number",
-    )
-    .refine(
-      (value) => value === "" || Number(value) > 0,
-      "Quantity must be greater than zero",
-    ),
-  purchaseDate: z.string().min(1, "Purchase date is required"),
-  notes: z.string().max(150, "Notes must be at most 150 characters"),
+    .regex(QUANTITY_PATTERN, QUANTITY_MESSAGE)
+    .refine((v) => Number(v) > 0, "Quantity must be greater than zero"),
+  price: z.string().trim().regex(PRICE_PATTERN, PRICE_MESSAGE),
+  date: z.string().regex(dateOnly, "Pick a date"),
+  note: z.string().trim().max(150, "Note must be at most 150 characters"),
 });

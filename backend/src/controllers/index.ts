@@ -56,6 +56,17 @@ import {
   markNotificationRead,
   markAllNotificationsRead,
 } from "./notification.controller";
+import {
+  createInvestment,
+  fetchInvestments,
+  fetchInvestmentHoldings,
+  updateInvestmentPrice,
+  archiveInvestment,
+  restoreInvestment,
+  fetchInvestmentTrades,
+  createInvestmentTrade,
+  deleteInvestmentTrade,
+} from "./investment.controller";
 
 export {
   registerUser,
@@ -102,4 +113,13 @@ export {
   fetchUnreadCount,
   markNotificationRead,
   markAllNotificationsRead,
+  createInvestment,
+  fetchInvestments,
+  fetchInvestmentHoldings,
+  updateInvestmentPrice,
+  archiveInvestment,
+  restoreInvestment,
+  fetchInvestmentTrades,
+  createInvestmentTrade,
+  deleteInvestmentTrade,
 };

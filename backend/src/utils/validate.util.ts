@@ -1,4 +1,4 @@
-import { ApiError } from "./index";
+import { ApiError } from "./apiError.util";
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -115,7 +115,6 @@ export const optionalQueryString = (
 
 const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
 
-/** Inclusive bound. Date-only values cover the whole UTC day. */
 export const parseInclusiveDate = (
   value: unknown,
   field: string,
@@ -139,4 +138,26 @@ export const parseInclusiveDate = (
       : new Date(Date.UTC(year, month - 1, day, 23, 59, 59, 999));
   }
   return parseDate(value, field);
+};
+
+export const parseDecimal = (
+  value: unknown,
+  field: string,
+  rules: { maxIntDigits: number; maxDecimals: number; allowZero?: boolean },
+): string => {
+  const text =
+    typeof value === "number" || typeof value === "string"
+      ? String(value).trim()
+      : "";
+  const pattern = new RegExp(
+    `^\\d{1,${rules.maxIntDigits}}(\\.\\d{1,${rules.maxDecimals}})?$`,
+  );
+
+  if (!pattern.test(text) || (!rules.allowZero && Number(text) <= 0)) {
+    throw new ApiError(
+      400,
+      `${field} must be a ${rules.allowZero ? "non-negative" : "positive"} number with at most ${rules.maxDecimals} decimal places`,
+    );
+  }
+  return text;
 };

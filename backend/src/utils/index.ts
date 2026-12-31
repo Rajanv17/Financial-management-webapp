@@ -10,6 +10,7 @@ import {
   parseIntInRange,
   optionalQueryString,
   parseInclusiveDate,
+  parseDecimal,
 } from "./validate.util";
 import { serializeAmount } from "./serializers.util";
 import { budgetUsage, spentChange } from "./budgetStatus.util";
@@ -31,6 +32,7 @@ import {
   formatDisplayDate,
   dateOnlyKey,
 } from "./notificationMessages";
+import { nextOccurrenceAfter, todayIST } from "./recurrence.util";
 
 export {
   ApiError,
@@ -44,6 +46,7 @@ export {
   parseIntInRange,
   optionalQueryString,
   parseInclusiveDate,
+  parseDecimal,
   serializeAmount,
   budgetUsage,
   spentChange,
@@ -60,4 +63,6 @@ export {
   formatInr,
   formatDisplayDate,
   dateOnlyKey,
+  nextOccurrenceAfter,
+  todayIST,
 };
