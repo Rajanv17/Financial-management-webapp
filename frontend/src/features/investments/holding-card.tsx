@@ -1,4 +1,4 @@
-import { Archive, IndianRupee } from "lucide-react";
+import { ArrowLeftRight, Archive, History, IndianRupee } from "lucide-react";
 import { Money, StatusBadge } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -13,11 +13,20 @@ import {
 type Props = {
   holding: InvestmentHolding;
   busy: boolean;
+  onTrade: (asset: InvestmentAsset) => void;
+  onHistory: (asset: InvestmentAsset) => void;
   onSetPrice: (asset: InvestmentAsset) => void;
   onArchive: (asset: InvestmentAsset) => void;
 };
 
-export function HoldingCard({ holding, busy, onSetPrice, onArchive }: Props) {
+export function HoldingCard({
+  holding,
+  busy,
+  onTrade,
+  onHistory,
+  onSetPrice,
+  onArchive,
+}: Props) {
   const { asset } = holding;
   const hasUnits = holding.quantity > 0;
 
@@ -105,6 +114,27 @@ export function HoldingCard({ holding, busy, onSetPrice, onArchive }: Props) {
           {footerText}
         </span>
         <div className="flex shrink-0">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label={`Buy or sell ${asset.name}`}
+            title="Buy / sell"
+            disabled={busy}
+            onClick={() => onTrade(asset)}
+          >
+            <ArrowLeftRight />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label={`Transaction history for ${asset.name}`}
+            title="History"
+            onClick={() => onHistory(asset)}
+          >
+            <History />
+          </Button>
           <Button
             type="button"
             variant="ghost"

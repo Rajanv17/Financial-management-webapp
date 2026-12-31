@@ -5,6 +5,7 @@ import type {
   InvestmentHoldings,
   InvestmentPricePayload,
   InvestmentTrade,
+  InvestmentTradeFormValues,
   InvestmentTradeWritePayload,
   InvestmentWritePayload,
 } from "./types";
@@ -18,6 +19,16 @@ export const toWritePayload = (
   symbol: v.symbol || undefined,
   assetType: v.assetType,
   currentPrice: v.currentPrice || undefined,
+});
+
+export const toTradePayload = (
+  v: InvestmentTradeFormValues,
+): InvestmentTradeWritePayload => ({
+  type: v.type,
+  quantity: v.quantity,
+  price: v.price,
+  date: v.date,
+  note: v.note || undefined,
 });
 
 export const fetchInvestmentHoldings = () =>

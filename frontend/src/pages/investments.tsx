@@ -18,7 +18,9 @@ import {
   useInvestmentHoldings,
 } from "@/features/investments/hooks";
 import { InvestmentFormDialog } from "@/features/investments/investment-form-dialog";
+import { InvestmentHistorySheet } from "@/features/investments/investment-history-sheet";
 import { InvestmentPriceDialog } from "@/features/investments/investment-price-dialog";
+import { InvestmentTradeDialog } from "@/features/investments/investment-trade-dialog";
 import { Pnl } from "@/features/investments/pnl";
 import type { InvestmentAsset } from "@/features/investments/types";
 
@@ -54,6 +56,8 @@ export default function InvestmentsPage() {
   const [filter, setFilter] = useState<Filter>("active");
   const [formOpen, setFormOpen] = useState(false);
   const [formNonce, setFormNonce] = useState(0);
+  const [tradeFor, setTradeFor] = useState<InvestmentAsset | null>(null);
+  const [historyFor, setHistoryFor] = useState<InvestmentAsset | null>(null);
   const [priceFor, setPriceFor] = useState<InvestmentAsset | null>(null);
   const [archiving, setArchiving] = useState<InvestmentAsset | null>(null);
 
@@ -134,6 +138,8 @@ export default function InvestmentsPage() {
               <HoldingCard
                 holding={holding}
                 busy={archive.isPending}
+                onTrade={setTradeFor}
+                onHistory={setHistoryFor}
                 onSetPrice={setPriceFor}
                 onArchive={setArchiving}
               />
@@ -175,6 +181,22 @@ export default function InvestmentsPage() {
         key={`new-investment-${formNonce}`}
         open={formOpen}
         onOpenChange={setFormOpen}
+      />
+
+      {tradeFor ? (
+        <InvestmentTradeDialog
+          key={tradeFor.id}
+          asset={tradeFor}
+          onOpenChange={(open) => {
+            if (!open) setTradeFor(null);
+          }}
+        />
+      ) : null}
+
+      <InvestmentHistorySheet
+        key={historyFor?.id ?? "none"}
+        asset={historyFor}
+        onClose={() => setHistoryFor(null)}
       />
 
       {priceFor ? (
