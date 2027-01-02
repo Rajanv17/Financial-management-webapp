@@ -1,4 +1,4 @@
-import { api } from "@/lib/api";
+import { api, apiBaseUrl, ApiClientError } from "@/lib/api";
 import type {
   Transaction,
   TransactionList,
@@ -39,7 +39,10 @@ export const createTransaction = (input: TransactionWritePayload) =>
     body: JSON.stringify(input),
   });
 
-export const updateTransaction = (id: string, input: TransactionUpdatePayload) =>
+export const updateTransaction = (
+  id: string,
+  input: TransactionUpdatePayload,
+) =>
   api<Transaction>(`/transactions/${id}`, {
     method: "PATCH",
     body: JSON.stringify(input),
@@ -47,3 +50,21 @@ export const updateTransaction = (id: string, input: TransactionUpdatePayload) =
 
 export const deleteTransaction = (id: string) =>
   api<null>(`/transactions/${id}`, { method: "DELETE" });
+
+export const exportTransactionsUrl = (params?: TransactionListParams) =>
+  `/transactions/export${toQuery(params)}`;
+
+export const exportTransactions = async (
+  params?: TransactionListParams,
+): Promise<Blob> => {
+  const res = await fetch(
+    `${apiBaseUrl()}/transactions/export${toQuery(params)}`,
+    {
+      credentials: "include",
+    },
+  );
+  if (!res.ok) {
+    throw new ApiClientError(res.status, "Could not export transactions.");
+  }
+  return res.blob();
+};

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Search } from "lucide-react";
+import { Plus, Search, Download } from "lucide-react";
 import { toast } from "sonner";
 import {
   ConfirmDialog,
@@ -31,11 +31,15 @@ import {
   createTransaction,
   deleteTransaction,
   fetchTransactions,
+  exportTransactions,
   updateTransaction,
   type TransactionListParams,
 } from "@/features/transactions/api";
 import { invalidateAfterTransactionChange } from "@/features/transactions/invalidate";
-import type { Transaction, TransactionWritePayload } from "@/features/transactions/types";
+import type {
+  Transaction,
+  TransactionWritePayload,
+} from "@/features/transactions/types";
 import { ApiClientError } from "@/lib/api";
 import { queryKeys } from "@/lib/query-keys";
 import {
@@ -87,6 +91,7 @@ export default function TransactionsPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Transaction | null>(null);
   const [deleting, setDeleting] = useState<Transaction | null>(null);
+  const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -135,7 +140,9 @@ export default function TransactionsPage() {
   const activeAccounts = activeAccountsQuery.data ?? [];
   const filterNeedsArchived =
     accountId !== "all" &&
-    !(activeAccountsQuery.data ?? []).some((account) => account.id === accountId);
+    !(activeAccountsQuery.data ?? []).some(
+      (account) => account.id === accountId,
+    );
 
   const archivedAccountsQuery = useQuery({
     queryKey: queryKeys.accounts.list(true),
@@ -145,7 +152,9 @@ export default function TransactionsPage() {
 
   const categories = categoriesQuery.data ?? [];
   const grouped = groupedCategories(
-    type === "all" ? categories : categories.filter((category) => category.type === type),
+    type === "all"
+      ? categories
+      : categories.filter((category) => category.type === type),
   );
 
   const filterAccounts = useMemo(() => {
@@ -221,22 +230,53 @@ export default function TransactionsPage() {
   const isEmpty = !filtersActive && pagination?.total === 0;
   const isNoResults = filtersActive && pagination?.total === 0;
 
+  const handleExport = async () => {
+    setExporting(true);
+    try {
+      const { page: _page, limit: _limit, ...exportParams } = listParams;
+      const blob = await exportTransactions(exportParams);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `transactions-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      toast.error("Could not export transactions.");
+    } finally {
+      setExporting(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="Transactions"
         description="View and manage your income and expenses."
         action={
-          <Button
-            type="button"
-            onClick={() => {
-              setEditing(null);
-              setFormOpen(true);
-            }}
-          >
-            <Plus />
-            Add transaction
-          </Button>
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleExport}
+              disabled={exporting}
+            >
+              <Download />
+              {exporting ? "Exporting…" : "Export CSV"}
+            </Button>
+            <Button
+              type="button"
+              onClick={() => {
+                setEditing(null);
+                setFormOpen(true);
+              }}
+            >
+              <Plus />
+              Add transaction
+            </Button>
+          </div>
         }
       />
 
@@ -313,7 +353,9 @@ export default function TransactionsPage() {
             <SelectItem value="all">All accounts</SelectItem>
             {filterAccounts.map((account) => (
               <SelectItem key={account.id} value={account.id}>
-                {account.isArchived ? `${account.name} (archived)` : account.name}
+                {account.isArchived
+                  ? `${account.name} (archived)`
+                  : account.name}
               </SelectItem>
             ))}
           </SelectContent>
