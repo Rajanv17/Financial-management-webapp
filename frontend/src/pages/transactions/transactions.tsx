@@ -233,7 +233,16 @@ export default function TransactionsPage() {
   const handleExport = async () => {
     setExporting(true);
     try {
-      const { page: _page, limit: _limit, ...exportParams } = listParams;
+      const exportParams: TransactionListParams = {
+        ...(type !== "all" ? { type } : {}),
+        ...(categoryId !== "all" ? { categoryId } : {}),
+        ...(accountId !== "all" ? { accountId } : {}),
+        ...(from ? { from } : {}),
+        ...(to ? { to } : {}),
+        ...(debouncedQ ? { q: debouncedQ } : {}),
+        sortBy: "date",
+        sortOrder: "desc",
+      };
       const blob = await exportTransactions(exportParams);
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
