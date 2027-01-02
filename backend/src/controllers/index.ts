@@ -10,6 +10,7 @@ import {
 import {
   createTransaction,
   fetchTransactions,
+  exportTransactions,
   updateTransaction,
   deleteTransaction,
 } from "./transaction.controller";
@@ -78,6 +79,7 @@ export {
   deleteUser,
   createTransaction,
   fetchTransactions,
+  exportTransactions,
   updateTransaction,
   deleteTransaction,
   createCategory,

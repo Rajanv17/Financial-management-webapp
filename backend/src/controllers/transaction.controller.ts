@@ -13,10 +13,12 @@ import {
   requireId,
   requireString,
   serializeAmount,
+  toCsv,
 } from "../utils/index";
 import { AuthenticatedRequest } from "../middlewares/index";
 import { PaymentMethod, TransactionType } from "../generated/prisma/enums";
 import { checkBudgetThresholdsSafe, istYearMonth } from "../services";
+import { Prisma } from "../generated/prisma/client";
 
 const TRANSACTION_TYPES = Object.values(TransactionType);
 const PAYMENT_METHODS = Object.values(PaymentMethod);
@@ -36,6 +38,18 @@ const ACCOUNT_SELECT = {
   icon: true,
   color: true,
 } as const;
+const EXPORT_ROW_LIMIT = 10_000;
+
+const EXPORT_COLUMNS = [
+  { key: "date", header: "Date" },
+  { key: "title", header: "Title" },
+  { key: "type", header: "Type" },
+  { key: "category", header: "Category" },
+  { key: "account", header: "Account" },
+  { key: "amount", header: "Amount" },
+  { key: "paymentMethod", header: "Payment Method" },
+  { key: "description", header: "Description" },
+] as const;
 
 const requireUserId = (req: AuthenticatedRequest): string => {
   const userId = req.user?.id;
@@ -134,21 +148,10 @@ const createTransaction = async (req: AuthenticatedRequest, res: Response) => {
     );
 };
 
-const fetchTransactions = async (req: AuthenticatedRequest, res: Response) => {
-  const userId = requireUserId(req);
-  const query = req.query;
-
-  const pageValue = optionalQueryString(query.page, "page");
-  const limitValue = optionalQueryString(query.limit, "limit");
-  const page =
-    pageValue === undefined
-      ? 1
-      : parseIntInRange(pageValue, "page", 1, 1_000_000);
-  const limit =
-    limitValue === undefined
-      ? 20
-      : parseIntInRange(limitValue, "limit", 1, 100);
-
+const parseTransactionFilters = (
+  userId: string,
+  query: AuthenticatedRequest["query"],
+): Prisma.TransactionWhereInput => {
   const typeValue = optionalQueryString(query.type, "type");
   const type =
     typeValue === undefined
@@ -185,19 +188,7 @@ const fetchTransactions = async (req: AuthenticatedRequest, res: Response) => {
   const qValue = optionalQueryString(query.q, "q");
   const q = qValue === undefined ? undefined : qValue.trim();
 
-  const sortByValue = optionalQueryString(query.sortBy, "sortBy");
-  const sortBy =
-    sortByValue === undefined
-      ? "date"
-      : parseEnum(sortByValue, SORT_FIELDS, "sortBy");
-
-  const sortOrderValue = optionalQueryString(query.sortOrder, "sortOrder");
-  const sortOrder =
-    sortOrderValue === undefined
-      ? "desc"
-      : parseEnum(sortOrderValue, SORT_ORDERS, "sortOrder");
-
-  const where = {
+  return {
     userId,
     ...(type && { type }),
     ...(categoryId && { categoryId }),
@@ -214,6 +205,36 @@ const fetchTransactions = async (req: AuthenticatedRequest, res: Response) => {
         }
       : {}),
   };
+};
+
+const fetchTransactions = async (req: AuthenticatedRequest, res: Response) => {
+  const userId = requireUserId(req);
+  const query = req.query;
+
+  const pageValue = optionalQueryString(query.page, "page");
+  const limitValue = optionalQueryString(query.limit, "limit");
+  const page =
+    pageValue === undefined
+      ? 1
+      : parseIntInRange(pageValue, "page", 1, 1_000_000);
+  const limit =
+    limitValue === undefined
+      ? 20
+      : parseIntInRange(limitValue, "limit", 1, 100);
+
+  const sortByValue = optionalQueryString(query.sortBy, "sortBy");
+  const sortBy =
+    sortByValue === undefined
+      ? "date"
+      : parseEnum(sortByValue, SORT_FIELDS, "sortBy");
+
+  const sortOrderValue = optionalQueryString(query.sortOrder, "sortOrder");
+  const sortOrder =
+    sortOrderValue === undefined
+      ? "desc"
+      : parseEnum(sortOrderValue, SORT_ORDERS, "sortOrder");
+
+  const where = parseTransactionFilters(userId, query);
 
   const [total, transactions] = await prisma.$transaction([
     prisma.transaction.count({ where }),
@@ -244,6 +265,43 @@ const fetchTransactions = async (req: AuthenticatedRequest, res: Response) => {
       "Transactions fetched successfully",
     ),
   );
+};
+
+const exportTransactions = async (req: AuthenticatedRequest, res: Response) => {
+  const userId = requireUserId(req);
+  const where = parseTransactionFilters(userId, req.query);
+
+  const transactions = await prisma.transaction.findMany({
+    where,
+    orderBy: { date: "desc" },
+    take: EXPORT_ROW_LIMIT,
+    include: {
+      category: { select: CATEGORY_SELECT },
+      account: { select: ACCOUNT_SELECT },
+    },
+  });
+
+  const rows = transactions.map((transaction) => ({
+    date: transaction.date.toISOString().slice(0, 10),
+    title: transaction.title,
+    type: transaction.type,
+    category: transaction.category.name,
+    account: transaction.account.name,
+    amount: serializeAmount(transaction).amount,
+    paymentMethod: transaction.paymentMethod ?? "",
+    description: transaction.description ?? "",
+  }));
+
+  const csv = toCsv(rows, EXPORT_COLUMNS);
+  const today = new Date().toISOString().slice(0, 10);
+
+  res.setHeader("Content-Type", "text/csv; charset=utf-8");
+  res.setHeader(
+    "Content-Disposition",
+    `attachment; filename="transactions-${today}.csv"`,
+  );
+
+  return res.status(200).send(csv);
 };
 
 const updateTransaction = async (req: AuthenticatedRequest, res: Response) => {
@@ -361,6 +419,7 @@ const deleteTransaction = async (req: AuthenticatedRequest, res: Response) => {
 export {
   createTransaction,
   fetchTransactions,
+  exportTransactions,
   updateTransaction,
   deleteTransaction,
 };
