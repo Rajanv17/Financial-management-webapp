@@ -45,7 +45,9 @@ describe("transactions", () => {
     const { expense } = await defaultCategories(client);
     const account = await createAccount(client, { name: "Old card" });
 
-    const archived = await client.patch(`/api/v1/accounts/archive/${account.id}`);
+    const archived = await client.patch(
+      `/api/v1/accounts/archive/${account.id}`,
+    );
     expect(archived.status).toBe(200);
 
     const res = await client.post("/api/v1/transactions").send({
@@ -74,7 +76,9 @@ describe("transactions", () => {
     });
     expect(created.status).toBe(201);
 
-    const archived = await client.patch(`/api/v1/accounts/archive/${account.id}`);
+    const archived = await client.patch(
+      `/api/v1/accounts/archive/${account.id}`,
+    );
     expect(archived.status).toBe(200);
 
     const updated = await client
@@ -154,7 +158,9 @@ describe("transactions", () => {
     expect(createdCategory.status).toBe(201);
     const categoryId = createdCategory.body.data.id as string;
 
-    const archived = await client.patch(`/api/v1/categories/archive/${categoryId}`);
+    const archived = await client.patch(
+      `/api/v1/categories/archive/${categoryId}`,
+    );
     expect(archived.status).toBe(200);
 
     const res = await client.post("/api/v1/transactions").send({
@@ -220,10 +226,9 @@ describe("transactions", () => {
       totalPages: 2,
     });
     expect(page1.body.data.items).toHaveLength(2);
-    expect(page1.body.data.items.map((row: { title: string }) => row.title)).toEqual([
-      "Expense one",
-      "Expense two",
-    ]);
+    expect(
+      page1.body.data.items.map((row: { title: string }) => row.title),
+    ).toEqual(["Expense one", "Expense two"]);
 
     const page2 = await client.get("/api/v1/transactions").query({
       page: 2,
@@ -242,5 +247,43 @@ describe("transactions", () => {
     expect(incomeOnly.body.data.pagination.total).toBe(1);
     expect(incomeOnly.body.data.items).toHaveLength(1);
     expect(incomeOnly.body.data.items[0].type).toBe("income");
+  });
+
+  it("exports filtered transactions as csv", async () => {
+    const { client } = await registerAndLogin();
+    const { expense } = await defaultCategories(client);
+    const account = await defaultAccount(client);
+
+    const createRes = await client.post("/api/v1/transactions").send({
+      title: "Export me",
+      amount: "250.00",
+      type: "expense",
+      categoryId: expense.id,
+      accountId: account.id,
+    });
+    expect(createRes.status).toBe(201);
+
+    const res = await client.get("/api/v1/transactions/export?type=expense");
+
+    expect(res.status).toBe(200);
+    expect(res.headers["content-type"]).toContain("text/csv");
+    expect(res.text).toContain(
+      "Date,Title,Type,Category,Account,Amount,Payment Method,Description",
+    );
+    expect(res.text).toContain("Export me");
+    expect(res.text).toContain("250");
+  });
+
+  it("returns only the header row when no transactions match the filter", async () => {
+    const { client } = await registerAndLogin();
+
+    const res = await client.get(
+      "/api/v1/transactions/export?type=income&from=2099-01-01&to=2099-01-31",
+    );
+
+    expect(res.status).toBe(200);
+    expect(res.text.trim()).toBe(
+      "Date,Title,Type,Category,Account,Amount,Payment Method,Description",
+    );
   });
 });

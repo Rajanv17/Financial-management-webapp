@@ -25,7 +25,7 @@ export const setUnauthorizedHandler = (handler: UnauthorizedHandler | null) => {
   unauthorizedHandler = handler;
 };
 
-const apiBaseUrl = () => {
+export const apiBaseUrl = () => {
   const url = import.meta.env.VITE_API_URL;
   if (!url) {
     throw new ApiClientError(500, "VITE_API_URL is not set");
@@ -71,7 +71,10 @@ const refreshSession = async (): Promise<boolean> => {
   return refreshInFlight;
 };
 
-export const api = async <T>(path: string, init: RequestInit = {}): Promise<T> => {
+export const api = async <T>(
+  path: string,
+  init: RequestInit = {},
+): Promise<T> => {
   const headers = new Headers(init.headers);
   if (init.body !== undefined && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
